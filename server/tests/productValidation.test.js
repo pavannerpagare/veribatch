@@ -26,6 +26,24 @@ describe("Product CSV validation", () => {
     expect(result.validRecords[0].data.quantity).toBe(0);
   });
 
+  test("accepts decimal prices and integer quantities", () => {
+    const result = validateProductRecords(
+      [
+        {
+          sku: "SKU002",
+          name: "Keyboard",
+          price: "1200.50",
+          quantity: "25",
+        },
+      ],
+      headers
+    );
+
+    expect(result.totalValidRecords).toBe(1);
+    expect(result.validRecords[0].data.price).toBe(1200.5);
+    expect(result.validRecords[0].data.quantity).toBe(25);
+  });
+
   test("marks every row with a duplicate SKU as invalid", () => {
     const result = validateProductRecords(
       [
