@@ -146,7 +146,7 @@ export const validateProductRecords = (
     }
 
     const result = {
-      rowNumber: index + 2,
+      rowNumber: Number.isInteger(record.__rowNumber) ? record.__rowNumber : index + 2,
       originalData: record,
       data: {
         ...data,
