@@ -124,7 +124,7 @@ export const validateProductRecords = (
         message: "Price is required.",
       });
     } else if (
-      !/^(?:\d+\\.?\d*|\\.\d+)$/.test(data.price) ||
+      !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(data.price) ||
       !Number.isFinite(Number(data.price)) ||
       Number(data.price) < 0
     ) {
@@ -159,7 +159,7 @@ export const validateProductRecords = (
         ...data,
         price: data.price === ""
           ? null
-          : /^(?:\d+\\.?\d*|\\.\d+)$/.test(data.price) &&
+          : /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(data.price) &&
               Number.isFinite(Number(data.price))
             ? Number(data.price)
             : data.price,
