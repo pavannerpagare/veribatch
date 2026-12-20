@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import ImportBatch from "../models/ImportBatch.js";
 import ImportRow from "../models/ImportRow.js";
@@ -10,26 +11,49 @@ const createImportError = (message, statusCode) => {
   return error;
 };
 
-const markRowImported = async (row, product) => {
+const markRowImported = async (row, product, processingToken = null) => {
+  const filter = {
+    _id: row._id,
+    batch: row.batch,
+    user: row.user,
+    status: { $in: ["processing", "valid", "import_failed"] },
+  };
+
+  if (processingToken) {
+    filter.processingToken = processingToken;
+  }
+
+  await ImportRow.updateOne(filter, {
+    $set: {
+      status: "imported",
+      product: product._id,
+      importedAt: new Date(),
+      importError: "",
+      processingToken: null,
+    },
+  });
+};
+
+const markRowFailed = async (row, processingToken, message) => {
   await ImportRow.updateOne(
     {
       _id: row._id,
       batch: row.batch,
       user: row.user,
-      status: { $in: ["processing", "valid", "import_failed"] },
+      status: "processing",
+      processingToken,
     },
     {
       $set: {
-        status: "imported",
-        product: product._id,
-        importedAt: new Date(),
-        importError: "",
+        status: "import_failed",
+        importError: message,
+        processingToken: null,
       },
     }
   );
 };
 
-const processImportRow = async (row) => {
+const processImportRow = async (row, processingToken) => {
   const existingSourceProduct = await Product.findOne({
     user: row.user,
     sourceRow: row._id,
@@ -37,7 +61,7 @@ const processImportRow = async (row) => {
 
   if (existingSourceProduct) {
     await markRowImported(row, existingSourceProduct);
-    return { status: "imported" };
+    return "imported";
   }
 
   const claimedRow = await ImportRow.findOneAndUpdate(
@@ -45,11 +69,12 @@ const processImportRow = async (row) => {
       _id: row._id,
       batch: row.batch,
       user: row.user,
-      status: { $in: ["valid", "processing", "import_failed"] },
+      status: { $in: ["valid", "import_failed"] },
     },
     {
       $set: {
         status: "processing",
+        processingToken,
         importError: "",
       },
     },
@@ -57,7 +82,7 @@ const processImportRow = async (row) => {
   );
 
   if (!claimedRow) {
-    return { status: "skipped" };
+    return "not_claimed";
   }
 
   const productData = {
@@ -73,8 +98,8 @@ const processImportRow = async (row) => {
 
   try {
     const product = await Product.create(productData);
-    await markRowImported(row, product);
-    return { status: "imported" };
+    await markRowImported(claimedRow, product, processingToken);
+    return "imported";
   } catch (error) {
     if (error.code === 11000) {
       const existingRowProduct = await Product.findOne({
@@ -83,50 +108,32 @@ const processImportRow = async (row) => {
       });
 
       if (existingRowProduct) {
-        await markRowImported(row, existingRowProduct);
-        return { status: "imported" };
+        await markRowImported(claimedRow, existingRowProduct, processingToken);
+        return "imported";
       }
 
-      await ImportRow.updateOne(
-        {
-          _id: row._id,
-          batch: row.batch,
-          user: row.user,
-          status: "processing",
-        },
-        {
-          $set: {
-            status: "import_failed",
-            importError: "SKU already exists in your product catalog.",
-          },
-        }
+      await markRowFailed(
+        claimedRow,
+        processingToken,
+        "SKU already exists in your product catalog."
       );
-
-      return {
-        status: "import_failed",
-        message: "SKU already exists in your product catalog.",
-      };
+      return "import_failed";
     }
 
-    await ImportRow.updateOne(
-      {
-        _id: row._id,
-        batch: row.batch,
-        user: row.user,
-        status: "processing",
-      },
-      {
-        $set: {
-          status: "import_failed",
-          importError: "Product could not be saved. Review and retry this row.",
-        },
-      }
+    await markRowFailed(
+      claimedRow,
+      processingToken,
+      "Product could not be saved. Review and retry this row."
     );
 
-    return {
-      status: "import_failed",
-      message: "Product could not be saved. Review and retry this row.",
-    };
+    if (
+      error.name === "ValidationError" ||
+      error.name === "CastError"
+    ) {
+      return "import_failed";
+    }
+
+    throw error;
   }
 };
 
@@ -135,6 +142,7 @@ export const commitImportBatch = async (batchId, userId) => {
     throw createImportError("Invalid import batch ID.", 400);
   }
 
+  const processingToken = randomUUID();
   const staleProcessingBefore = new Date(Date.now() - 10 * 60 * 1000);
   const now = new Date();
 
@@ -155,6 +163,7 @@ export const commitImportBatch = async (batchId, userId) => {
       $set: {
         status: "processing",
         startedAt: now,
+        processingToken,
         failureMessage: "",
       },
     },
@@ -196,52 +205,98 @@ export const commitImportBatch = async (batchId, userId) => {
   }
 
   try {
+    await ImportRow.updateMany(
+      {
+        batch: batch._id,
+        user: userId,
+        status: "processing",
+        processingToken: { $ne: processingToken },
+      },
+      {
+        $set: {
+          status: "import_failed",
+          processingToken: null,
+          importError: "A previous import attempt was interrupted. Retry this row.",
+        },
+      }
+    );
+
     const rows = await ImportRow.find({
       batch: batch._id,
       user: userId,
-      status: { $in: ["valid", "processing", "import_failed"] },
+      status: { $in: ["valid", "import_failed"] },
     }).sort({ rowNumber: 1 });
 
     for (const row of rows) {
-      await processImportRow(row);
+      const heartbeat = await ImportBatch.updateOne(
+        {
+          _id: batch._id,
+          user: userId,
+          status: "processing",
+          processingToken,
+        },
+        {
+          $set: {
+            startedAt: new Date(),
+          },
+        }
+      );
+
+      if (heartbeat.modifiedCount !== 1) {
+        throw createImportError(
+          "Import processing lease was lost. Another retry may have started.",
+          409
+        );
+      }
+
+      await processImportRow(row, processingToken);
     }
 
-    const [importedRows, failedRows, invalidRows, validRows, skippedRows] =
-      await Promise.all([
-        ImportRow.countDocuments({
-          batch: batch._id,
-          user: userId,
-          status: "imported",
-        }),
-        ImportRow.countDocuments({
-          batch: batch._id,
-          user: userId,
-          status: "import_failed",
-        }),
-        ImportRow.countDocuments({
-          batch: batch._id,
-          user: userId,
-          status: "invalid",
-        }),
-        ImportRow.countDocuments({
-          batch: batch._id,
-          user: userId,
-          status: "valid",
-        }),
-        ImportRow.countDocuments({
-          batch: batch._id,
-          user: userId,
-          status: "skipped",
-        }),
-      ]);
+    const [
+      importedRows,
+      failedRows,
+      invalidRows,
+      validRows,
+      skippedRows,
+      processingRows,
+    ] = await Promise.all([
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "imported",
+      }),
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "import_failed",
+      }),
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "invalid",
+      }),
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "valid",
+      }),
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "skipped",
+      }),
+      ImportRow.countDocuments({
+        batch: batch._id,
+        user: userId,
+        status: "processing",
+      }),
+    ]);
 
-    const processingRows = await ImportRow.countDocuments({
-      batch: batch._id,
-      user: userId,
-      status: "processing",
-    });
-
-    const hasFailures = failedRows > 0 || invalidRows > 0 || processingRows > 0;
+    const hasFailures =
+      failedRows > 0 ||
+      invalidRows > 0 ||
+      validRows > 0 ||
+      processingRows > 0;
     const batchStatus = hasFailures ? "partially_failed" : "completed";
 
     const updatedBatch = await ImportBatch.findOneAndUpdate(
@@ -249,6 +304,7 @@ export const commitImportBatch = async (batchId, userId) => {
         _id: batch._id,
         user: userId,
         status: "processing",
+        processingToken,
       },
       {
         $set: {
@@ -262,6 +318,7 @@ export const commitImportBatch = async (batchId, userId) => {
           failureMessage: hasFailures
             ? "Some records could not be imported. Review the failed rows and retry."
             : "",
+          processingToken: null,
         },
       },
       { new: true }
@@ -269,7 +326,7 @@ export const commitImportBatch = async (batchId, userId) => {
 
     if (!updatedBatch) {
       throw createImportError(
-        "Batch processing state changed unexpectedly.",
+        "Batch processing lease was lost before finalization.",
         409
       );
     }
@@ -277,7 +334,7 @@ export const commitImportBatch = async (batchId, userId) => {
     return {
       batch: updatedBatch,
       importedRows,
-      failedRows: failedRows + invalidRows + processingRows,
+      failedRows: failedRows + invalidRows + validRows + processingRows,
       skippedRows,
       remainingValidRows: validRows,
     };
@@ -287,12 +344,15 @@ export const commitImportBatch = async (batchId, userId) => {
         _id: batch._id,
         user: userId,
         status: "processing",
+        processingToken,
       },
       {
         $set: {
           status: "partially_failed",
-          failureMessage: "Import processing stopped unexpectedly. Retry after reviewing the batch.",
+          failureMessage:
+            "Import processing stopped unexpectedly. Retry after reviewing the batch.",
           completedAt: null,
+          processingToken: null,
         },
       }
     );
