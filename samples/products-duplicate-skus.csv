@@ -1,0 +1,4 @@
+sku,name,price,quantity,supplierName
+SKU301,Mouse,500,10,ABC Traders
+sku301,Keyboard,1200,5,ABC Traders
+SKU302,Monitor,12500,3,Display World
