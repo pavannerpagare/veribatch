@@ -7,7 +7,7 @@ import {
   validateProductRecords,
 } from "../utils/productValidation.js";
 
-const EDITABLE_BATCH_STATUSES = ["review", "ready"];
+const EDITABLE_BATCH_STATUSES = ["review", "ready", "partially_failed"];
 
 const createServiceError = (message, statusCode) => {
   const error = new Error(message);
@@ -137,7 +137,7 @@ export const revalidateImportBatch = async (
       return;
     }
 
-    if (row.status === "skipped") {
+    if (row.status === "skipped" || row.status === "imported") {
       return;
     }
 
@@ -223,7 +223,11 @@ export const revalidateImportBatch = async (
   const operations = rows.map((row) => {
     const rowId = row._id.toString();
 
-    if (rowId === skippedRowId || row.status === "skipped") {
+    if (
+      rowId === skippedRowId ||
+      row.status === "skipped" ||
+      row.status === "imported"
+    ) {
       return {
         updateOne: {
           filter: { _id: row._id, batch: batch._id, user: userId },
@@ -266,7 +270,7 @@ export const revalidateImportBatch = async (
     skippedRows: rows.filter(
       (row) => row._id.toString() === skippedRowId || row.status === "skipped"
     ).length,
-    importedRows: 0,
+    importedRows: rows.filter((row) => row.status === "imported").length,
     failedRows: 0,
   };
 
