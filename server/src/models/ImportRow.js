@@ -47,7 +47,7 @@ const importRowSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["valid", "invalid", "skipped", "imported", "import_failed"],
+      enum: ["valid", "invalid", "skipped", "processing", "imported", "import_failed"],
       default: "invalid",
       required: true,
     },
