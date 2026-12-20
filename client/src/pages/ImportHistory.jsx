@@ -333,6 +333,22 @@ function ImportHistory() {
               <span>Invalid Records</span>
               <strong>{selectedImport.totalInvalidRecords ?? selectedImport.invalidRows ?? 0}</strong>
             </div>
+            {isProductBatch && (
+              <>
+                <div className="stat-card">
+                  <span>Imported Products</span>
+                  <strong>{selectedImport.totalImportedRecords ?? selectedImport.importedRows ?? 0}</strong>
+                </div>
+                <div className="stat-card">
+                  <span>Skipped Records</span>
+                  <strong>{selectedImport.totalSkippedRecords ?? selectedImport.skippedRows ?? 0}</strong>
+                </div>
+                <div className="stat-card">
+                  <span>Failed Imports</span>
+                  <strong>{selectedImport.totalFailedRecords ?? selectedImport.failedRows ?? 0}</strong>
+                </div>
+              </>
+            )}
           </div>
 
           {isProductBatch && (
