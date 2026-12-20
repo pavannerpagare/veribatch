@@ -11,6 +11,9 @@ const createProductError = (message, statusCode) => {
 const escapeRegex = (value) =>
   value.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
 
+const PRICE_PATTERN = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+const QUANTITY_PATTERN = /^\d+$/;
+
 const getProductId = (id) => {
   if (!mongoose.Types.ObjectId.isValid(id)) {
     throw createProductError("Invalid product ID.", 400);
@@ -107,7 +110,7 @@ export const updateProduct = async (req, res, next) => {
         success: false,
         message:
           unsupportedFields.length > 0
-            ? \`Unsupported product fields: \${unsupportedFields.join(", ")}.\`
+            ? "Unsupported product fields: " + unsupportedFields.join(", ") + "."
             : "Provide at least one product field to update.",
       });
     }
@@ -148,7 +151,7 @@ export const updateProduct = async (req, res, next) => {
       if (
         (typeof data.price !== "number" && typeof data.price !== "string") ||
         String(data.price).trim() === "" ||
-        !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(String(data.price)) ||
+        !PRICE_PATTERN.test(String(data.price)) ||
         !Number.isFinite(Number(data.price)) ||
         Number(data.price) < 0
       ) {
@@ -163,7 +166,7 @@ export const updateProduct = async (req, res, next) => {
     if (Object.hasOwn(data, "quantity")) {
       if (
         (typeof data.quantity !== "number" && typeof data.quantity !== "string") ||
-        !/^\d+$/.test(String(data.quantity)) ||
+        !QUANTITY_PATTERN.test(String(data.quantity)) ||
         !Number.isSafeInteger(Number(data.quantity))
       ) {
         return res.status(400).json({
