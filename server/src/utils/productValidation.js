@@ -74,12 +74,19 @@ export const validateProductRecords = (
   }
 
   const existingSkuSet = getExistingSkuSet(existingSkus);
-  const seenUploadedSkus = new Set();
   const validRecords = [];
   const invalidRecords = [];
+  const normalizedRecords = records.map(normalizeProductRecord);
+  const skuCounts = new Map();
+
+  normalizedRecords.forEach(({ sku }) => {
+    if (sku) {
+      skuCounts.set(sku, (skuCounts.get(sku) || 0) + 1);
+    }
+  });
 
   records.forEach((record, index) => {
-    const data = normalizeProductRecord(record);
+    const data = normalizedRecords[index];
     const errors = [];
 
     if (!data.sku) {
@@ -88,13 +95,11 @@ export const validateProductRecords = (
         message: "SKU is required.",
       });
     } else {
-      if (seenUploadedSkus.has(data.sku)) {
+      if (skuCounts.get(data.sku) > 1) {
         errors.push({
           field: "sku",
           message: "Duplicate SKU in this CSV file.",
         });
-      } else {
-        seenUploadedSkus.add(data.sku);
       }
 
       if (existingSkuSet.has(data.sku)) {
