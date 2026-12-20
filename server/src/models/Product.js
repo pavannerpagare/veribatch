@@ -33,8 +33,8 @@ const productSchema = new mongoose.Schema(
       required: true,
       min: 0,
       validate: {
-        validator: Number.isInteger,
-        message: "Quantity must be a non-negative integer.",
+        validator: Number.isSafeInteger,
+        message: "Quantity must be a non-negative safe integer.",
       },
     },
     supplierName: {
