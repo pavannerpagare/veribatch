@@ -69,12 +69,28 @@ export const revalidateImportBatch = async (
     throw createServiceError("Import row not found in this batch.", 404);
   }
 
-  if (editedRowId && rowMap.get(editedRowId).status === "skipped") {
-    throw createServiceError("A skipped row cannot be edited.", 409);
+  if (
+    editedRowId &&
+    ["skipped", "imported"].includes(rowMap.get(editedRowId).status)
+  ) {
+    throw createServiceError(
+      "Skipped or imported rows cannot be edited.",
+      409
+    );
   }
 
   if (skippedRowId && !rowMap.has(skippedRowId)) {
     throw createServiceError("Import row not found in this batch.", 404);
+  }
+
+  if (
+    skippedRowId &&
+    ["imported", "processing"].includes(rowMap.get(skippedRowId).status)
+  ) {
+    throw createServiceError(
+      "Imported or processing rows cannot be skipped.",
+      409
+    );
   }
 
   if (editedRowId && skippedRowId) {
@@ -233,9 +249,9 @@ export const revalidateImportBatch = async (
           filter: { _id: row._id, batch: batch._id, user: userId },
           update: {
             $set: {
-              status: "skipped",
-              validationErrors: [],
-              importError: "",
+              status: row.status,
+              validationErrors: row.validationErrors,
+              importError: row.importError,
               ...(rowId === skippedRowId ? { validatedAt: now } : {}),
             },
           },
