@@ -45,7 +45,7 @@ const processImportRow = async (row) => {
       _id: row._id,
       batch: row.batch,
       user: row.user,
-      status: { $in: ["valid", "processing"] },
+      status: { $in: ["valid", "processing", "import_failed"] },
     },
     {
       $set: {
@@ -199,7 +199,7 @@ export const commitImportBatch = async (batchId, userId) => {
     const rows = await ImportRow.find({
       batch: batch._id,
       user: userId,
-      status: { $in: ["valid", "processing"] },
+      status: { $in: ["valid", "processing", "import_failed"] },
     }).sort({ rowNumber: 1 });
 
     for (const row of rows) {
