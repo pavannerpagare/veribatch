@@ -234,7 +234,7 @@ Run:
 npm test
 ```
 
-The current automated suite covers product validation rules and basic authentication protection. Database-backed import workflows still require integration testing with a dedicated test MongoDB database.
+The automated suite covers product validation rules, AI response sanitization, and basic authentication protection for protected endpoints. It does not yet make live Groq requests. Database-backed import workflows still require integration testing with a dedicated test MongoDB database.
 
 ## Manual workflow testing
 
