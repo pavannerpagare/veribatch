@@ -16,11 +16,13 @@ function Products() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [deletingId, setDeletingId] = useState("");
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [savingId, setSavingId] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
-    setLoading(true);
     apiRequest(
       `/api/products?page=${pagination.page}&limit=${pagination.limit}&search=${encodeURIComponent(search)}`
     )
@@ -53,6 +55,7 @@ function Products() {
   const handleSearch = (event) => {
     event.preventDefault();
     setPagination((current) => ({ ...current, page: 1 }));
+    setLoading(true);
     setSearch(searchInput.trim());
   };
 
@@ -84,7 +87,51 @@ function Products() {
     }
   };
 
+  const handleEditStart = (product) => {
+    setEditingProduct(product._id);
+    setEditForm({
+      sku: product.sku,
+      name: product.name,
+      price: String(product.price),
+      quantity: String(product.quantity),
+      supplierName: product.supplierName || "",
+    });
+  };
+
+  const handleEditChange = (event) => {
+    setEditForm((current) => ({
+      ...current,
+      [event.target.name]: event.target.value,
+    }));
+  };
+
+  const handleEditSave = async (productId) => {
+    try {
+      setSavingId(productId);
+      setError("");
+      setNotice("");
+
+      const response = await apiRequest(`/api/products/${productId}`, {
+        method: "PATCH",
+        body: JSON.stringify(editForm),
+      });
+
+      setProducts((current) =>
+        current.map((product) =>
+          product._id === productId ? response.data : product
+        )
+      );
+      setEditingProduct(null);
+      setNotice("Product updated successfully.");
+    } catch (err) {
+      setError(err.message || "Unable to update product.");
+    } finally {
+      setSavingId("");
+    }
+  };
+
   const changePage = (page) => {
+    setLoading(true);
     setPagination((current) => ({ ...current, page }));
   };
 
@@ -116,6 +163,7 @@ function Products() {
             type="button"
             onClick={() => {
               setSearchInput("");
+              setLoading(true);
               setSearch("");
               setPagination((current) => ({ ...current, page: 1 }));
             }}
@@ -150,20 +198,36 @@ function Products() {
               <tbody>
                 {products.map((product) => (
                   <tr key={product._id}>
-                    <td>{product.sku}</td>
-                    <td>{product.name}</td>
-                    <td>{Number(product.price).toFixed(2)}</td>
-                    <td>{product.quantity}</td>
-                    <td>{product.supplierName || "—"}</td>
+                    <td>{editingProduct === product._id ? <input name="sku" value={editForm.sku} onChange={handleEditChange} /> : product.sku}</td>
+                    <td>{editingProduct === product._id ? <input name="name" value={editForm.name} onChange={handleEditChange} /> : product.name}</td>
+                    <td>{editingProduct === product._id ? <input name="price" inputMode="decimal" value={editForm.price} onChange={handleEditChange} /> : Number(product.price).toFixed(2)}</td>
+                    <td>{editingProduct === product._id ? <input name="quantity" inputMode="numeric" value={editForm.quantity} onChange={handleEditChange} /> : product.quantity}</td>
+                    <td>{editingProduct === product._id ? <input name="supplierName" value={editForm.supplierName} onChange={handleEditChange} /> : product.supplierName || "—"}</td>
                     <td>{product.createdAt ? new Date(product.createdAt).toLocaleDateString() : "—"}</td>
                     <td>
-                      <button
-                        className="close-button"
-                        onClick={() => handleDelete(product._id)}
-                        disabled={deletingId === product._id}
-                      >
-                        {deletingId === product._id ? "Deleting..." : "Delete"}
-                      </button>
+                      {editingProduct === product._id ? (
+                        <div className="table-actions">
+                          <button
+                            className="view-button"
+                            onClick={() => handleEditSave(product._id)}
+                            disabled={savingId === product._id}
+                          >
+                            {savingId === product._id ? "Saving..." : "Save"}
+                          </button>
+                          <button className="close-button" onClick={() => setEditingProduct(null)}>Cancel</button>
+                        </div>
+                      ) : (
+                        <div className="table-actions">
+                          <button className="view-button" onClick={() => handleEditStart(product)}>Edit</button>
+                          <button
+                            className="close-button"
+                            onClick={() => handleDelete(product._id)}
+                            disabled={deletingId === product._id}
+                          >
+                            {deletingId === product._id ? "Deleting..." : "Delete"}
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
