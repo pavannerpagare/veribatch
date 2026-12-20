@@ -142,6 +142,19 @@ export const commitImportBatch = async (batchId, userId) => {
     throw createImportError("Invalid import batch ID.", 400);
   }
 
+  const unresolvedInvalidRows = await ImportRow.countDocuments({
+    batch: batchId,
+    user: userId,
+    status: "invalid",
+  });
+
+  if (unresolvedInvalidRows > 0) {
+    throw createImportError(
+      "Correct or skip all invalid records before importing this batch.",
+      409
+    );
+  }
+
   const processingToken = randomUUID();
   const staleProcessingBefore = new Date(Date.now() - 10 * 60 * 1000);
   const now = new Date();
