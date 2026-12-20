@@ -347,7 +347,7 @@ export const commitImportBatch = async (batchId, userId) => {
     return {
       batch: updatedBatch,
       importedRows,
-      failedRows: failedRows + invalidRows + validRows + processingRows,
+      failedRows: failedRows + processingRows,
       skippedRows,
       remainingValidRows: validRows,
     };
