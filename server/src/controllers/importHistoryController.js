@@ -7,8 +7,11 @@ const toBatchSummary = (batch) => ({
   ...batch,
   recordType: "product_batch",
   totalRecords: batch.totalRows,
-  totalValidRecords: batch.validRows,
+  totalValidRecords: batch.validRows + batch.importedRows,
   totalInvalidRecords: batch.invalidRows,
+  totalImportedRecords: batch.importedRows,
+  totalSkippedRecords: batch.skippedRows,
+  totalFailedRecords: batch.failedRows,
 });
 
 const toLegacySummary = (record) => ({
