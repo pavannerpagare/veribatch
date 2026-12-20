@@ -54,9 +54,13 @@ function Products() {
 
   const handleSearch = (event) => {
     event.preventDefault();
-    setPagination((current) => ({ ...current, page: 1 }));
-    setLoading(true);
-    setSearch(searchInput.trim());
+    const nextSearch = searchInput.trim();
+
+    if (nextSearch !== search || pagination.page !== 1) {
+      setLoading(true);
+      setPagination((current) => ({ ...current, page: 1 }));
+      setSearch(nextSearch);
+    }
   };
 
   const handleDelete = async (productId) => {
@@ -163,9 +167,11 @@ function Products() {
             type="button"
             onClick={() => {
               setSearchInput("");
-              setLoading(true);
-              setSearch("");
-              setPagination((current) => ({ ...current, page: 1 }));
+              if (search || pagination.page !== 1) {
+                setLoading(true);
+                setSearch("");
+                setPagination((current) => ({ ...current, page: 1 }));
+              }
             }}
           >
             Clear
