@@ -135,7 +135,7 @@ export const validateProductRecords = (
         message: "Quantity is required.",
       });
     } else if (
-      !/^\\d+$/.test(data.quantity) ||
+      !/^\d+$/.test(data.quantity) ||
       !Number.isSafeInteger(Number(data.quantity)) ||
       Number(data.quantity) < 0
     ) {
