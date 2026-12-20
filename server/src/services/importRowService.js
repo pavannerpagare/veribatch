@@ -191,10 +191,13 @@ export const revalidateImportBatch = async (
     ),
   ];
 
+  const activeRowIds = activeRows.map((row) => row._id);
+
   const existingProducts = skus.length
     ? await Product.find({
         user: userId,
         sku: { $in: skus },
+        sourceRow: { $nin: activeRowIds },
       })
         .select("sku")
         .lean()
