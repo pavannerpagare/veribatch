@@ -1,0 +1,228 @@
+import mongoose from "mongoose";
+import ImportBatch from "../models/ImportBatch.js";
+import ImportRow from "../models/ImportRow.js";
+import Product from "../models/Product.js";
+import {
+  normalizeSku,
+  validateProductRecords,
+} from "../utils/productValidation.js";
+
+const EDITABLE_BATCH_STATUSES = ["review", "ready"];
+
+const createServiceError = (message, statusCode) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
+
+export const revalidateImportBatch = async (
+  batchId,
+  userId,
+  { editedRowId = null, newData = null, skippedRowId = null } = {}
+) => {
+  if (!mongoose.Types.ObjectId.isValid(batchId)) {
+    throw createServiceError("Invalid import batch ID.", 400);
+  }
+
+  if (
+    editedRowId &&
+    !mongoose.Types.ObjectId.isValid(editedRowId)
+  ) {
+    throw createServiceError("Invalid import row ID.", 400);
+  }
+
+  if (
+    skippedRowId &&
+    !mongoose.Types.ObjectId.isValid(skippedRowId)
+  ) {
+    throw createServiceError("Invalid import row ID.", 400);
+  }
+
+  const batch = await ImportBatch.findOne({
+    _id: batchId,
+    user: userId,
+  });
+
+  if (!batch) {
+    throw createServiceError("Import batch not found.", 404);
+  }
+
+  if (!EDITABLE_BATCH_STATUSES.includes(batch.status)) {
+    throw createServiceError(
+      "This batch can no longer be modified.",
+      409
+    );
+  }
+
+  const rows = await ImportRow.find({
+    batch: batch._id,
+    user: userId,
+  }).sort({ rowNumber: 1 });
+
+  if (rows.length === 0) {
+    throw createServiceError("Import batch contains no rows.", 400);
+  }
+
+  const rowMap = new Map(rows.map((row) => [row._id.toString(), row]));
+
+  if (editedRowId && !rowMap.has(editedRowId)) {
+    throw createServiceError("Import row not found in this batch.", 404);
+  }
+
+  if (skippedRowId && !rowMap.has(skippedRowId)) {
+    throw createServiceError("Import row not found in this batch.", 404);
+  }
+
+  if (editedRowId && skippedRowId) {
+    throw createServiceError(
+      "A row cannot be edited and skipped in the same request.",
+      400
+    );
+  }
+
+  const now = new Date();
+  const activeRows = [];
+
+  rows.forEach((row) => {
+    const rowId = row._id.toString();
+
+    if (rowId === skippedRowId) {
+      row.status = "skipped";
+      row.validationErrors = [];
+      row.importError = "";
+      row.validatedAt = now;
+      return;
+    }
+
+    if (row.status === "skipped") {
+      return;
+    }
+
+    if (rowId === editedRowId) {
+      row.data = newData;
+      row.correctedAt = now;
+    }
+
+    activeRows.push(row);
+  });
+
+  const skus = [
+    ...new Set(
+      activeRows
+        .map((row) => normalizeSku(row.data?.sku))
+        .filter(Boolean)
+    ),
+  ];
+
+  const existingProducts = skus.length
+    ? await Product.find({
+        user: userId,
+        sku: { $in: skus },
+      })
+        .select("sku")
+        .lean()
+    : [];
+
+  const validation = validateProductRecords(
+    activeRows.map((row) => row.data),
+    batch.columns,
+    existingProducts.map((product) => product.sku),
+    { rowNumbers: activeRows.map((row) => row.rowNumber) }
+  );
+
+  if (
+    validation.missingColumns.length > 0 ||
+    validation.duplicateColumns.length > 0 ||
+    validation.unexpectedColumns.length > 0
+  ) {
+    throw createServiceError(
+      "The stored batch headers are invalid and cannot be revalidated.",
+      409
+    );
+  }
+
+  const validationByRow = new Map();
+
+  validation.validRecords.forEach((record) => {
+    validationByRow.set(record.rowNumber, {
+      status: "valid",
+      data: record.data,
+      validationErrors: [],
+    });
+  });
+
+  validation.invalidRecords.forEach((record) => {
+    validationByRow.set(record.rowNumber, {
+      status: "invalid",
+      data: record.data,
+      validationErrors: record.errors,
+    });
+  });
+
+  const operations = rows.map((row) => {
+    const rowId = row._id.toString();
+
+    if (rowId === skippedRowId || row.status === "skipped") {
+      return {
+        updateOne: {
+          filter: { _id: row._id, batch: batch._id, user: userId },
+          update: {
+            $set: {
+              status: "skipped",
+              validationErrors: [],
+              importError: "",
+              ...(rowId === skippedRowId ? { validatedAt: now } : {}),
+            },
+          },
+        },
+      };
+    }
+
+    const result = validationByRow.get(row.rowNumber);
+
+    return {
+      updateOne: {
+        filter: { _id: row._id, batch: batch._id, user: userId },
+        update: {
+          $set: {
+            data: result.data,
+            status: result.status,
+            validationErrors: result.validationErrors,
+            importError: "",
+            validatedAt: now,
+            ...(rowId === editedRowId ? { correctedAt: now } : {}),
+          },
+        },
+      },
+    };
+  });
+
+  await ImportRow.bulkWrite(operations, { ordered: true });
+
+  const counts = {
+    validRows: validation.totalValidRecords,
+    invalidRows: validation.totalInvalidRecords,
+    skippedRows: rows.filter(
+      (row) => row._id.toString() === skippedRowId || row.status === "skipped"
+    ).length,
+    importedRows: 0,
+    failedRows: 0,
+  };
+
+  batch.set(counts);
+  batch.status = counts.invalidRows > 0 ? "review" : "ready";
+  await batch.save();
+
+  const updatedRows = await ImportRow.find({
+    batch: batch._id,
+    user: userId,
+  })
+    .sort({ rowNumber: 1 })
+    .lean();
+
+  return {
+    batch,
+    rows: updatedRows,
+    validation,
+  };
+};
