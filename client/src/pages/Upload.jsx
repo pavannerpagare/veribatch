@@ -58,7 +58,7 @@ function Upload() {
 
       formData.append("file", file);
 
-      const data = await apiRequest("/api/files/upload", {
+      const data = await apiRequest("/api/imports/upload", {
         method: "POST",
         body: formData,
       });
@@ -83,7 +83,8 @@ function Upload() {
       <div className="page-heading">
         <div>
           <h1>Upload CSV</h1>
-          <p>Upload and validate your CSV records.</p>
+          <p>Upload product records and review validation results before importing.</p>
+          <p className="csv-format-hint">Required columns: sku, name, price, quantity. Optional: supplierName. Maximum file size: 5 MB.</p>
         </div>
 
         <Link to="/dashboard" className="back-link">
@@ -124,6 +125,13 @@ function Upload() {
               <p>
                 Missing required columns:{" "}
                 {errorDetails.missingColumns.join(", ")}
+              </p>
+            )}
+
+            {errorDetails?.unexpectedColumns?.length > 0 && (
+              <p>
+                Unsupported columns: {" "}
+                {errorDetails.unexpectedColumns.join(", ")}
               </p>
             )}
 
