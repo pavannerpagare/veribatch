@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
+import AiRowAssistant from "../components/AiRowAssistant";
 
 const getBatchId = (item) => item._id || item.id;
 
@@ -96,6 +97,24 @@ function ImportHistory() {
       ...current,
       [event.target.name]: event.target.value,
     }));
+  };
+
+  const handleReviewAiSuggestion = (record, suggestion) => {
+    const currentData = {
+      sku: String(record.data?.sku ?? ""),
+      name: String(record.data?.name ?? ""),
+      price: String(record.data?.price ?? ""),
+      quantity: String(record.data?.quantity ?? ""),
+      supplierName: String(record.data?.supplierName ?? ""),
+    };
+
+    setEditForm({
+      ...currentData,
+      [suggestion.field]: suggestion.suggestedValue,
+    });
+    setEditingRowId(record._id);
+    setError("");
+    setNotice("AI suggestion loaded into the editor. Review it before saving.");
   };
 
   const handleEditSave = async (batchId, rowId) => {
@@ -487,6 +506,16 @@ function ImportHistory() {
                     </ul>
                     {record.importError && <p className="error-message">{record.importError}</p>}
                   </>
+                )}
+
+                {isProductBatch && (
+                  <AiRowAssistant
+                    batchId={batchId}
+                    record={record}
+                    onReviewSuggestion={(suggestion) =>
+                      handleReviewAiSuggestion(record, suggestion)
+                    }
+                  />
                 )}
 
                 {isProductBatch && ["invalid", "import_failed"].includes(record.status) && editingRowId !== record._id && (
