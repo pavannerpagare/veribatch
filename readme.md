@@ -13,6 +13,27 @@ It helps an authenticated user upload product CSV files, review validation issue
 5. Import the remaining approved rows.
 6. View the product catalog and import history.
 
+## AI Data Quality Assistant
+
+Invalid or failed import rows can be sent to the Groq-powered AI assistant for a plain-language explanation and possible next steps.
+
+- The endpoint is authenticated and verifies that the batch and row belong to the signed-in user.
+- The assistant receives only the selected row's product fields and validation/import errors.
+- AI suggestions are advisory. They are never saved automatically.
+- A user can load a suggested value into the existing edit form, review it, save it, and run the normal server-side validation again.
+- The existing JavaScript validation rules remain authoritative; AI cannot approve or import a row.
+- Row values are sent to Groq for inference. Do not send confidential supplier or customer information unless permitted by your data policy.
+- The API key stays on the backend and must never be placed in the React client.
+
+Configure these values in the private `server/.env` file:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+Restart the backend after changing environment variables. The AI panel reports a configuration error when the key is missing.
+
 ## CSV format
 
 Required columns:
@@ -140,6 +161,7 @@ All endpoints below require a valid bearer token unless marked public.
 | PATCH | `/api/imports/:batchId/rows/:rowId/skip` | Skip a row |
 | POST | `/api/imports/:batchId/revalidate` | Revalidate all non-skipped, non-imported rows |
 | POST | `/api/imports/:batchId/commit` | Import approved products |
+| POST | `/api/imports/:batchId/rows/:rowId/ai-assist` | Explain a row's errors and suggest possible corrections |
 
 ### Products
 
@@ -239,6 +261,6 @@ Use Hoppscotch with the backend running:
 
 ## Current development status
 
-The product-based import workflow, row review APIs, product APIs and React review/catalog screens are being developed on `feature/product-import-system`.
+The product-based import workflow, row review APIs, product APIs, React review/catalog screens, and optional Groq-powered AI row assistant are being developed on `feature/product-import-system`.
 
-Run the local checks and complete the manual database-backed workflow before describing those features as fully tested or production-ready.
+Run the local checks and complete the manual database-backed workflow, including a real AI request with a private Groq API key, before describing those features as fully tested or production-ready.
