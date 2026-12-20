@@ -7,9 +7,19 @@ import {
   getImportById,
 } from "../controllers/importHistoryController.js";
 
+import {
+  editImportRow,
+  skipImportRow,
+  revalidateBatch,
+} from "../controllers/importRowController.js";
+
 const router = express.Router();
 
 router.get("/me", protect, getImportHistory);
+
+router.patch("/:batchId/rows/:rowId", protect, editImportRow);
+router.patch("/:batchId/rows/:rowId/skip", protect, skipImportRow);
+router.post("/:batchId/revalidate", protect, revalidateBatch);
 
 router.get("/:id", protect, getImportById);
 
