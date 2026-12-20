@@ -69,6 +69,10 @@ export const revalidateImportBatch = async (
     throw createServiceError("Import row not found in this batch.", 404);
   }
 
+  if (editedRowId && rowMap.get(editedRowId).status === "skipped") {
+    throw createServiceError("A skipped row cannot be edited.", 409);
+  }
+
   if (skippedRowId && !rowMap.has(skippedRowId)) {
     throw createServiceError("Import row not found in this batch.", 404);
   }
@@ -99,7 +103,25 @@ export const revalidateImportBatch = async (
     }
 
     if (rowId === editedRowId) {
-      row.data = newData;
+      const allowedFields = new Set([
+        "sku",
+        "name",
+        "price",
+        "quantity",
+        "supplierName",
+      ]);
+      const unsupportedFields = Object.keys(newData || {}).filter(
+        (field) => !allowedFields.has(field)
+      );
+
+      if (unsupportedFields.length > 0) {
+        throw createServiceError(
+          `Unsupported product fields: ${unsupportedFields.join(", ")}.`,
+          400
+        );
+      }
+
+      row.data = { ...row.data, ...newData };
       row.correctedAt = now;
     }
 
