@@ -84,6 +84,45 @@ export const revalidateImportBatch = async (
     );
   }
 
+  if (editedRowId) {
+    const editableFields = new Set([
+      "sku",
+      "name",
+      "price",
+      "quantity",
+      "supplierName",
+    ]);
+    const fields = Object.keys(newData || {});
+    const unsupportedFields = fields.filter(
+      (field) => !editableFields.has(field)
+    );
+
+    if (fields.length === 0 || unsupportedFields.length > 0) {
+      throw createServiceError(
+        unsupportedFields.length > 0
+          ? `Unsupported product fields: ${unsupportedFields.join(", ")}.`
+          : "Provide at least one supported product field.",
+        400
+      );
+    }
+
+    for (const [field, value] of Object.entries(newData)) {
+      const isTextField = ["sku", "name", "supplierName"].includes(field);
+      const validType =
+        value === null ||
+        (isTextField
+          ? typeof value === "string"
+          : typeof value === "string" || typeof value === "number");
+
+      if (!validType) {
+        throw createServiceError(
+          `Invalid value type for ${field}.`,
+          400
+        );
+      }
+    }
+  }
+
   const now = new Date();
   const activeRows = [];
 
