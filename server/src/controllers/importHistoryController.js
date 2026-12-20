@@ -1,24 +1,43 @@
 import mongoose from "mongoose";
 import ImportBatch from "../models/ImportBatch.js";
+import ImportRecord from "../models/importRecord.js";
 import ImportRow from "../models/ImportRow.js";
 
 const toBatchSummary = (batch) => ({
   ...batch,
+  recordType: "product_batch",
   totalRecords: batch.totalRows,
   totalValidRecords: batch.validRows,
   totalInvalidRecords: batch.invalidRows,
 });
 
+const toLegacySummary = (record) => ({
+  ...record,
+  recordType: "legacy_csv_import",
+});
+
 export const getImportHistory = async (req, res, next) => {
   try {
-    const batches = await ImportBatch.find({ user: req.userId })
-      .sort({ createdAt: -1 })
-      .lean();
+    const [batches, legacyImports] = await Promise.all([
+      ImportBatch.find({ user: req.userId }).lean(),
+      ImportRecord.find({ user: req.userId })
+        .select("-validRecords -invalidRecords")
+        .lean(),
+    ]);
+
+    const imports = [
+      ...batches.map(toBatchSummary),
+      ...legacyImports.map(toLegacySummary),
+    ].sort(
+      (first, second) =>
+        new Date(second.createdAt).getTime() -
+        new Date(first.createdAt).getTime()
+    );
 
     return res.status(200).json({
       success: true,
-      totalImports: batches.length,
-      data: batches.map(toBatchSummary),
+      totalImports: imports.length,
+      data: imports,
     });
   } catch (error) {
     next(error);
@@ -32,7 +51,7 @@ export const getImportById = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid import batch ID.",
+        message: "Invalid import ID.",
       });
     }
 
@@ -42,9 +61,25 @@ export const getImportById = async (req, res, next) => {
     }).lean();
 
     if (!batch) {
-      return res.status(404).json({
-        success: false,
-        message: "Import batch not found.",
+      const legacyImport = await ImportRecord.findOne({
+        _id: id,
+        user: req.userId,
+      }).lean();
+
+      if (!legacyImport) {
+        return res.status(404).json({
+          success: false,
+          message: "Import record not found.",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          ...legacyImport,
+          recordType: "legacy_csv_import",
+          skippedRecords: [],
+        },
       });
     }
 
