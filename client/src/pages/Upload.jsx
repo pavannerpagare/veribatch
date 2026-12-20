@@ -2,6 +2,12 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
 
+const getRecordCell = (record, column) => {
+  const normalized = String(column).trim().toLowerCase();
+  const key = normalized === "suppliername" ? "supplierName" : normalized;
+  return record.data?.[key] ?? record.data?.[column] ?? "";
+};
+
 function Upload() {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -152,6 +158,9 @@ function Upload() {
           <p className="success-message">
             {result.message}
           </p>
+          <p>
+            Batch status: <strong>{result.status || "review"}</strong>. Correct or skip invalid rows in Import History, then import approved products.
+          </p>
 
           <div className="stats-grid">
             <div className="stat-card">
@@ -201,7 +210,7 @@ function Upload() {
 
                       {result.columns?.map((column) => (
                         <td key={column}>
-                          {record.data?.[column] ?? ""}
+                          {getRecordCell(record, column)}
                         </td>
                       ))}
                     </tr>
