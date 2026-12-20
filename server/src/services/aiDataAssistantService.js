@@ -9,7 +9,7 @@ const createServiceError = (message, statusCode) => {
   return error;
 };
 
-const parseAssistantResponse = (content, invalidFields) => {
+export const parseAssistantResponse = (content, invalidFields) => {
   let parsed;
 
   try {
