@@ -116,6 +116,15 @@ describe("Protected API routes", () => {
     expect(response.body.message).toBe("Authentication required");
   });
 
+  test("rejects AI row assistance without a JWT", async () => {
+    const response = await request(app).post(
+      "/api/imports/507f1f77bcf86cd799439011/rows/507f1f77bcf86cd799439012/ai-assist"
+    );
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe("Authentication required");
+  });
+
   test("rejects registration with missing fields", async () => {
     const response = await request(app)
       .post("/api/auth/register")
