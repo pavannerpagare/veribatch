@@ -444,3 +444,105 @@ td {
     padding: 15px;
   }
 }
+
+
+.csv-format-hint {
+  margin-top: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.batch-actions,
+.product-search,
+.pagination-controls,
+.table-actions,
+.edit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.batch-actions {
+  margin: 18px 0 26px;
+}
+
+.batch-actions p {
+  width: 100%;
+  margin: 4px 0;
+  color: #b45309;
+}
+
+.product-search {
+  margin-bottom: 22px;
+}
+
+.product-search input {
+  flex: 1;
+  min-width: 220px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+}
+
+.pagination-controls {
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.pagination-controls span {
+  color: #475569;
+  font-size: 14px;
+}
+
+.edit-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.edit-record-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.edit-record-grid input,
+td input {
+  width: 100%;
+  min-width: 100px;
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.edit-actions {
+  grid-column: 1 / -1;
+}
+
+.table-actions {
+  min-width: 145px;
+}
+
+.table-actions button {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .edit-record-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .product-search {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .product-search input {
+    min-width: 0;
+  }
+}
