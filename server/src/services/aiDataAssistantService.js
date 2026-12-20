@@ -45,7 +45,10 @@ const parseAssistantResponse = (content, invalidFields) => {
           suggestedValue:
             typeof item.suggestedValue === "string"
               ? item.suggestedValue.trim().slice(0, 160)
-              : null,
+              : typeof item.suggestedValue === "number" &&
+                  Number.isFinite(item.suggestedValue)
+                ? String(item.suggestedValue)
+                : null,
           reason: cleanString(item.reason, 400),
         }))
         .filter((item) => item.reason)
