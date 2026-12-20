@@ -37,6 +37,14 @@ SKU003,Mouse,650,40,Tech Supplies
 
 The header names are matched without regard to case. Unsupported columns are rejected.
 
+Sample files for Hoppscotch testing are available in the [samples folder](https://github.com/pavannerpagare/veribatch/tree/feature/product-import-system/samples):
+
+- `products-valid.csv`: valid records and decimal prices.
+- `products-mixed-invalid.csv`: missing names, negative prices and decimal quantities.
+- `products-duplicate-skus.csv`: duplicate SKUs within one upload.
+- `products-unsupported-column.csv`: an unsupported `city` column.
+- `products-missing-column.csv`: missing required `quantity` column.
+
 ## Business validation rules
 
 - SKU is required and normalized to uppercase.
