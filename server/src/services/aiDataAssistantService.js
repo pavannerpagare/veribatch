@@ -119,7 +119,7 @@ export const generateRowAssistance = async (row) => {
         messages: [{ role: "user", content: prompt }],
         temperature: 0.2,
         max_completion_tokens: 1200,
-        reasoning_format: "hidden",
+        include_reasoning: false,
         response_format: { type: "json_object" },
       }),
       signal: AbortSignal.timeout(25000),
