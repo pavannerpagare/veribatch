@@ -2,9 +2,9 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import authRoutes from "./routes/authRoutes.js";
-
 import healthRoutes from "./routes/healthRoutes.js";
 import importRoutes from "./routes/importRoutes.js";
+import importHistoryRoutes from "./routes/importHistoryRoutes.js";
 
 const app = express();
 
@@ -23,6 +23,8 @@ app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 
 app.use("/api/files", importRoutes);
+
+app.use("/api/imports", importHistoryRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
