@@ -147,6 +147,14 @@ function Dashboard() {
                   View Import History
                 </Link>
               </div>
+
+              <div className="dashboard-card">
+                <h3>Product Catalog</h3>
+                <p>Browse products successfully imported into your account.</p>
+                <Link to="/products" className="action-link">
+                  Manage Products
+                </Link>
+              </div>
             </div>
 
             <section className="recent-imports">

@@ -5,6 +5,7 @@ import authRoutes from "./routes/authRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import importRoutes from "./routes/importRoutes.js";
 import importHistoryRoutes from "./routes/importHistoryRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
 
 const app = express();
 
@@ -25,6 +26,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/files", importRoutes);
 
 app.use("/api/imports", importHistoryRoutes);
+
+app.use("/api/products", productRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

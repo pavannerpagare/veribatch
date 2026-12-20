@@ -2,6 +2,12 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
 
+const getRecordCell = (record, column) => {
+  const normalized = String(column).trim().toLowerCase();
+  const key = normalized === "suppliername" ? "supplierName" : normalized;
+  return record.data?.[key] ?? record.data?.[column] ?? "";
+};
+
 function Upload() {
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -58,7 +64,7 @@ function Upload() {
 
       formData.append("file", file);
 
-      const data = await apiRequest("/api/files/upload", {
+      const data = await apiRequest("/api/imports/upload", {
         method: "POST",
         body: formData,
       });
@@ -83,7 +89,8 @@ function Upload() {
       <div className="page-heading">
         <div>
           <h1>Upload CSV</h1>
-          <p>Upload and validate your CSV records.</p>
+          <p>Upload product records and review validation results before importing.</p>
+          <p className="csv-format-hint">Required columns: sku, name, price, quantity. Optional: supplierName. Maximum file size: 5 MB.</p>
         </div>
 
         <Link to="/dashboard" className="back-link">
@@ -127,6 +134,13 @@ function Upload() {
               </p>
             )}
 
+            {errorDetails?.unexpectedColumns?.length > 0 && (
+              <p>
+                Unsupported columns: {" "}
+                {errorDetails.unexpectedColumns.join(", ")}
+              </p>
+            )}
+
             {errorDetails?.duplicateColumns?.length > 0 && (
               <p>
                 Duplicate columns:{" "}
@@ -143,6 +157,9 @@ function Upload() {
 
           <p className="success-message">
             {result.message}
+          </p>
+          <p>
+            Batch status: <strong>{result.status || "review"}</strong>. Correct or skip invalid rows in Import History, then import approved products.
           </p>
 
           <div className="stats-grid">
@@ -193,7 +210,7 @@ function Upload() {
 
                       {result.columns?.map((column) => (
                         <td key={column}>
-                          {record.data?.[column] ?? ""}
+                          {getRecordCell(record, column)}
                         </td>
                       ))}
                     </tr>

@@ -47,7 +47,7 @@ const importRowSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["valid", "invalid", "skipped", "imported", "import_failed"],
+      enum: ["valid", "invalid", "skipped", "processing", "imported", "import_failed"],
       default: "invalid",
       required: true,
     },
@@ -59,6 +59,11 @@ const importRowSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true,
+    },
+    processingToken: {
+      type: String,
+      default: null,
+      select: false,
     },
     product: {
       type: mongoose.Schema.Types.ObjectId,

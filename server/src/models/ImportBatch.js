@@ -57,6 +57,11 @@ const importBatchSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    processingToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
     completedAt: {
       type: Date,
       default: null,

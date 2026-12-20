@@ -8,6 +8,9 @@ const ALLOWED_COLUMNS = new Set([
   "suppliername",
 ]);
 
+const PRICE_PATTERN = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+const QUANTITY_PATTERN = /^\d+$/;
+
 export const normalizeSku = (value) =>
   String(value ?? "").trim().toUpperCase();
 
@@ -39,7 +42,8 @@ const normalizeProductRecord = (record) => ({
 export const validateProductRecords = (
   records,
   headers,
-  existingSkus = []
+  existingSkus = [],
+  options = {}
 ) => {
   const normalizedHeaders = headers.map((header) =>
     String(header).trim().toLowerCase()
@@ -122,7 +126,11 @@ export const validateProductRecords = (
         field: "price",
         message: "Price is required.",
       });
-    } else if (!Number.isFinite(Number(data.price)) || Number(data.price) < 0) {
+    } else if (
+      !PRICE_PATTERN.test(data.price) ||
+      !Number.isFinite(Number(data.price)) ||
+      Number(data.price) < 0
+    ) {
       errors.push({
         field: "price",
         message: "Price must be a valid non-negative number.",
@@ -135,7 +143,7 @@ export const validateProductRecords = (
         message: "Quantity is required.",
       });
     } else if (
-      !/^\d+$/.test(data.quantity) ||
+      !QUANTITY_PATTERN.test(data.quantity) ||
       !Number.isSafeInteger(Number(data.quantity)) ||
       Number(data.quantity) < 0
     ) {
@@ -146,12 +154,28 @@ export const validateProductRecords = (
     }
 
     const result = {
-      rowNumber: index + 2,
+      rowNumber:
+        Array.isArray(options.rowNumbers) &&
+        Number.isInteger(options.rowNumbers[index])
+          ? options.rowNumbers[index]
+          : index + 2,
       originalData: record,
       data: {
         ...data,
-        price: data.price === "" ? null : Number(data.price),
-        quantity: data.quantity === "" ? null : Number(data.quantity),
+        price:
+          data.price === ""
+            ? null
+            : PRICE_PATTERN.test(data.price) &&
+                Number.isFinite(Number(data.price))
+              ? Number(data.price)
+              : data.price,
+        quantity:
+          data.quantity === ""
+            ? null
+            : QUANTITY_PATTERN.test(data.quantity) &&
+                Number.isSafeInteger(Number(data.quantity))
+              ? Number(data.quantity)
+              : data.quantity,
       },
       errors,
     };

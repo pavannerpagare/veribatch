@@ -1,0 +1,6 @@
+sku,name,price,quantity,supplierName
+SKU201,Laptop,55000,10,Tech Supplies
+SKU202,,1200,5,ABC Traders
+SKU203,Mouse,-50,15,Tech Supplies
+SKU204,Monitor,12500,2.5,Display World
+SKU205,Desk,4500,4,Office Hub
