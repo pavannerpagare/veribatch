@@ -51,7 +51,7 @@ const importRowSchema = new mongoose.Schema(
       default: "invalid",
       required: true,
     },
-    errors: {
+    validationErrors: {
       type: [rowErrorSchema],
       default: [],
     },
