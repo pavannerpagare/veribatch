@@ -110,9 +110,9 @@ function ImportHistory() {
       });
 
       setEditingRowId("");
-      setNotice("Record updated and revalidated.");
       await viewDetails(batchId);
       await loadHistory();
+      setNotice("Record updated and revalidated.");
     } catch (err) {
       setError(err.message || "Unable to update this record.");
     } finally {
@@ -130,9 +130,9 @@ function ImportHistory() {
         method: "PATCH",
       });
 
-      setNotice("Record skipped.");
       await viewDetails(batchId);
       await loadHistory();
+      setNotice("Record skipped.");
     } catch (err) {
       setError(err.message || "Unable to skip this record.");
     } finally {
@@ -150,9 +150,9 @@ function ImportHistory() {
         method: "POST",
       });
 
-      setNotice("Batch revalidated.");
       await viewDetails(batchId);
       await loadHistory();
+      setNotice("Batch revalidated.");
     } catch (err) {
       setError(err.message || "Unable to revalidate this batch.");
     } finally {
@@ -170,9 +170,9 @@ function ImportHistory() {
         method: "POST",
       });
 
-      setNotice(response.message || "Import processing finished.");
       await viewDetails(batchId);
       await loadHistory();
+      setNotice(response.message || "Import processing finished.");
     } catch (err) {
       setError(err.message || "Unable to import this batch.");
     } finally {
@@ -186,6 +186,12 @@ function ImportHistory() {
     return Number.isNaN(parsedDate.getTime())
       ? "Invalid date"
       : parsedDate.toLocaleString();
+  };
+
+  const getRecordCell = (record, column) => {
+    const normalized = String(column).trim().toLowerCase();
+    const key = normalized === "suppliername" ? "supplierName" : normalized;
+    return record.data?.[key] ?? record.data?.[column] ?? "";
   };
 
   const renderRecordTable = (records, columns, emptyMessage) => {
@@ -208,7 +214,7 @@ function ImportHistory() {
               <tr key={record._id || record.rowNumber}>
                 <td>{record.rowNumber}</td>
                 {columns?.map((column) => (
-                  <td key={column}>{record.data?.[column] ?? ""}</td>
+                  <td key={column}>{getRecordCell(record, column)}</td>
                 ))}
                 <td>{record.status || "Valid"}</td>
               </tr>
@@ -352,10 +358,49 @@ function ImportHistory() {
           )}
 
           <h3>Valid Records</h3>
-          {renderRecordTable(
-            selectedImport.validRecords,
-            selectedImport.columns,
-            "No valid records."
+          {isProductBatch && selectedImport.validRecords?.length ? (
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    {selectedImport.columns?.map((column) => (
+                      <th key={column}>{column}</th>
+                    ))}
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selectedImport.validRecords.map((record) => (
+                    <tr key={record._id || record.rowNumber}>
+                      <td>{record.rowNumber}</td>
+                      {selectedImport.columns?.map((column) => (
+                        <td key={column}>{getRecordCell(record, column)}</td>
+                      ))}
+                      <td>{record.status}</td>
+                      <td>
+                        {record.status === "valid" ? (
+                          <button
+                            className="close-button"
+                            onClick={() => handleSkip(batchId, record._id)}
+                            disabled={workingRowId === record._id || actionLoading}
+                          >
+                            {workingRowId === record._id ? "Skipping..." : "Skip"}
+                          </button>
+                        ) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            renderRecordTable(
+              selectedImport.validRecords,
+              selectedImport.columns,
+              "No valid records."
+            )
           )}
 
           <h3>Invalid Records</h3>
@@ -364,7 +409,7 @@ function ImportHistory() {
               <div className="invalid-card" key={record._id || record.rowNumber}>
                 <div className="details-heading">
                   <strong>Row {record.rowNumber}</strong>
-                  {isProductBatch && record.status === "invalid" && (
+                  {isProductBatch && ["invalid", "import_failed"].includes(record.status) && (
                     <button
                       className="view-button"
                       onClick={() => handleEditStart(record)}
@@ -424,10 +469,11 @@ function ImportHistory() {
                         </li>
                       ))}
                     </ul>
+                    {record.importError && <p className="error-message">{record.importError}</p>}
                   </>
                 )}
 
-                {isProductBatch && record.status === "invalid" && editingRowId !== record._id && (
+                {isProductBatch && ["invalid", "import_failed"].includes(record.status) && editingRowId !== record._id && (
                   <button
                     className="close-button"
                     onClick={() => handleSkip(batchId, record._id)}
