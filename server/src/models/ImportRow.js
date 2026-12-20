@@ -60,6 +60,11 @@ const importRowSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+    processingToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
     product: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
