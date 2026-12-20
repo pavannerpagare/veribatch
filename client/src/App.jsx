@@ -5,6 +5,7 @@ import Dashboard from "./pages/Dashboard";
 import ProtectedRoute from "./components/protectedRoute";
 import Upload from "./pages/Upload";
 import ImportHistory from "./pages/ImportHistory";
+import Products from "./pages/Products";
 import "./App.css";
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/upload" element={<Upload />} />
           <Route path="/history" element={<ImportHistory />} />
+          <Route path="/products" element={<Products />} />
         </Route>
 
         <Route
