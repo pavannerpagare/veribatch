@@ -2,6 +2,8 @@ import express from "express";
 import { commitBatch } from "../controllers/productImportController.js";
 
 import { protect } from "../middleware/authMiddleware.js";
+import uploadCSVFile from "../middleware/uploadMiddleware.js";
+import { uploadCSV } from "../controllers/importController.js";
 
 import {
   getImportHistory,
@@ -15,6 +17,8 @@ import {
 } from "../controllers/importRowController.js";
 
 const router = express.Router();
+
+router.post("/upload", protect, uploadCSVFile, uploadCSV);
 
 router.get("/me", protect, getImportHistory);
 
