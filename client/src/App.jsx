@@ -1,42 +1,38 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Dashboard from "./pages/Dashboard";
+import ProtectedRoute from "./components/protectedRoute";
+import Upload from "./pages/Upload";
+import ImportHistory from "./pages/ImportHistory";
 import "./App.css";
 
 function App() {
-  const [serverStatus, setServerStatus] = useState("Checking...");
-
-  useEffect(() => {
-    async function checkServer() {
-      try {
-        const response = await fetch("/api/health");
-
-        if (!response.ok) {
-          throw new Error("Server request failed");
-        }
-
-        const data = await response.json();
-
-        setServerStatus(
-          `$DIL2 | Database: $DIL3`
-        );
-      } catch (error) {
-        setServerStatus("Backend connection failed");
-      }
-    }
-
-    checkServer();
-  }, []);
-
   return (
-    <main className="app">
-      <h1>VeriBatch</h1>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
 
-      <p>Smart Data Validation and Bulk Import Platform</p>
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/upload" element={<Upload />} />
+          <Route path="/history" element={<ImportHistory />} />
+        </Route>
 
-      <div className="status">
-        <strong>System Status</strong>
-        <p>{serverStatus}</p>
-      </div>
-    </main>
+        <Route
+          path="/"
+          element={
+            <Navigate
+              to={localStorage.getItem("token") ? "/dashboard" : "/login"}
+              replace
+            />
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
